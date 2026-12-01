@@ -19,7 +19,8 @@ import subprocess
 from sd_pixel_engine.utils import get_image_name_to_utc, add_second_to_utc, capture_active_window_screenshot, get_image_name_to_utc_dt,capture_fullscreen
 from sd_pixel_engine.const import INTERVAL, SCREENSHOT_FOLDER, SCREENSHOT_FOLDER_USER
 from sd_main.sd_desktop.monitor import stop_process, get_running_process_id
-from sd_core.const import BASE_URL
+from sd_core.server_discovery import get_active_server_url
+
 
 os.environ.pop('HTTP_PROXY', None)
 os.environ.pop('HTTPS_PROXY', None)
@@ -37,10 +38,12 @@ class ScreenShot:
         times_per_hour: number of screenshots per hour (default 7)
         days: allowed weekdays (0=Mon, ..., 4=Fri by default)
         """
+        base_url = get_active_server_url()
+
         self.user_id = user_id
         self.start_time = start_time
         self.end_time = end_time
-        self.server_url = server_url if server_url else f"{BASE_URL}screenshot/"
+        self.server_url = server_url if server_url else f"{base_url}/screenshot/"
         self.times_per_hour = times_per_hour
         self.days = days
         self.is_idle_screenshot = is_idle_screenshot
