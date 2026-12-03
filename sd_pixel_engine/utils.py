@@ -1,5 +1,4 @@
 import logging
-import re
 import argparse
 import Quartz
 import os
