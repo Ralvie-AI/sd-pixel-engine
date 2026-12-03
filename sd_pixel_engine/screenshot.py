@@ -2,23 +2,18 @@ import logging
 import os
 from time import sleep as  time_sleep, perf_counter as time_perf_counter
 import logging
-import platform
-import signal
 import json
 import shutil
-from mss import mss
 
 from pathlib import Path
 from datetime import datetime, time, timedelta, timezone
 from glob import glob
 
-from PIL import Image
 import requests
-import subprocess
 
 from sd_pixel_engine.utils import get_image_name_to_utc, add_second_to_utc, capture_active_window_screenshot, get_image_name_to_utc_dt,capture_fullscreen
 from sd_pixel_engine.const import INTERVAL, SCREENSHOT_FOLDER, SCREENSHOT_FOLDER_USER
-from sd_main.sd_desktop.monitor import stop_process, get_running_process_id
+from sd_main.sd_desktop.process_supervisor import stop_process, get_running_process_id
 from sd_core.server_discovery import get_active_server_url
 
 

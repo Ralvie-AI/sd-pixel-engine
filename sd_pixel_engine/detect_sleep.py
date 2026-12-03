@@ -1,10 +1,9 @@
 import time
 import logging
-import subprocess
 import os
-import sys
 import Quartz
-from datetime import datetime, timedelta
+import signal
+from datetime import datetime
 from sd_pixel_engine.const import SLEEP_THRESHOLD, LOCKSCREEN_THRESHOLD, CHECK_INTERVAL
 
 logger = logging.getLogger(__name__)
@@ -39,7 +38,7 @@ def on_long_sleep_detected(reason: str):
     logger.warning(f"Kill trigger activated reason: [{reason}]. Terminating process...")
 
     try:
-        from sd_main.sd_desktop.monitor import stop_process, get_running_process_id
+        from sd_main.sd_desktop.process_supervisor import stop_process, get_running_process_id
         
         pid = get_running_process_id("sd-pixel-engine")
         if pid:
