@@ -35,28 +35,6 @@ def get_image_name_to_utc(filename: str) -> str:
 
     return dt_utc.strftime("%Y-%m-%d %H:%M:%S.%f")
 
-def get_image_name_to_utc_dt_old(filename: str) -> datetime:
-    import os
-    import re
-
-    filename = os.path.basename(filename)
-    # logger.error(f"[DEBUG PARSE INPUT] filename => {filename}") 
-
-    # split _active 
-    filename = filename.replace("_active", "")
-
-    match = re.search(r"\d{4}-\d{2}-\d{2}T\d{2}-\d{2}-\d{2}\.\d+Z", filename)
-
-    if not match:
-        raise ValueError(f"Invalid filename format: {filename}")
-
-    ts_part = match.group(0)
-
-    return datetime.strptime(
-        ts_part,
-        "%Y-%m-%dT%H-%M-%S.%fZ"
-    ).replace(tzinfo=timezone.utc)
-
 def get_image_name_to_utc_dt(filename: str) -> datetime:
     import os
     import re

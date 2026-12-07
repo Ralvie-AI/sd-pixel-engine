@@ -55,7 +55,6 @@ def main():
         is_ocr_text_enabled=args.is_ocr_text_enabled,
     )
 
-    # screenshot.cleanup_old_screenshots()
     if args.tracking_interval == 0:
         screenshot.run_always()
     else:

@@ -97,51 +97,6 @@ class ScreenShot:
 
         # logger.info(f"Times => {slots}")
     
-    def run_old(self):
-        logger.info("Screenshot scheduler started (cross-midnight safe)")
-
-        last_logged_date = None
-
-        while True:
-            now = datetime.now()
-
-            # Determine schedule day (cross-midnight safe)
-            schedule_day = now.date()
-            if now.date() != last_logged_date:
-                last_logged_date = now.date()
-                self._log_today_schedule(now)
-
-            if self.end_time <= self.start_time and now.time() <= self.end_time:
-                schedule_day -= timedelta(days=1)
-
-            if schedule_day.weekday() not in self.days:
-                logger.info("Schedule day not allowed. Sleeping until next day.")
-                screenshot_pid = get_running_process_id("sd-pixel-engine")
-                stop_process(screenshot_pid)
-                break
-
-            next_run = self._next_run_datetime(now)
-            logger.info(f"next run => {next_run}")
-
-            while True:
-                now = datetime.now()
-
-                if now >= next_run:
-                    break
-
-                start_time = time_perf_counter()
-                self._take_screenshot_30_seconds()
-                duration = time_perf_counter() - start_time
-
-                # logger.info(f"Screenshot took {duration:.4f} seconds")
-
-                # sleep only remaining time in interval
-                # sleep_time = max(0, INTERVAL - duration)
-                # logger.info(f"sleep_time INTERVAL {sleep_time} seconds")
-                time_sleep(INTERVAL)
-
-            self._scheduled_job()
-    
     def run(self):
         logger.info("Screenshot scheduler started (cross-midnight safe)")
 
@@ -192,48 +147,8 @@ class ScreenShot:
 
             self._scheduled_job()
 
-
-    def _sleep_until_next_day(self):
-        tomorrow = datetime.combine(
-            datetime.now().date() + timedelta(days=1),
-            time(0, 0)
-        )
-        time_sleep((tomorrow - datetime.now()).total_seconds())
-
     # 2026-01-13 06:58:16.823000+00:00 UTC Time
     # 2026-01-13T06-58-16.823000Z.png
-    def _take_screenshot_30_seconds_old(self, screenshot_folder=None):
-
-        if screenshot_folder is None:
-            screenshot_folder = SCREENSHOT_FOLDER_USER.format(user_id=self.user_id)
-
-        if not os.path.isdir(screenshot_folder):
-            os.makedirs(screenshot_folder)
-
-        # Generate a timestamp for the filename
-        utc_now = datetime.now(timezone.utc)
-        timestamp = utc_now.strftime("%Y-%m-%dT%H-%M-%S.%fZ")
-
-        output_file = f"{screenshot_folder}/{self.user_id}_{timestamp}.png"
-        
-        # Active window screenshot (3 conditions handled)
-        capture_active_window_screenshot(output_file)
-    
-    def _take_screenshot_30_seconds_old(self, screenshot_folder=None):
-        if screenshot_folder is None:
-            screenshot_folder = SCREENSHOT_FOLDER_USER.format(user_id=self.user_id)
-        os.makedirs(screenshot_folder, exist_ok=True)
-
-        utc_now = datetime.now(timezone.utc)
-        timestamp = utc_now.strftime("%Y-%m-%dT%H-%M-%S.%fZ")
-
-        full_path = f"{screenshot_folder}/{self.user_id}_{timestamp}.png"
-        active_path = f"{screenshot_folder}/{self.user_id}_{timestamp}_active.png"
-
-        capture_fullscreen(full_path)
-        capture_active_window_screenshot(active_path)
-
-        return full_path, active_path
     
     def _take_screenshot_30_seconds(self, screenshot_folder=None):
         if screenshot_folder is None:
@@ -459,87 +374,6 @@ class ScreenShot:
 
         return today_start + interval * intervals_passed
 
-
-    def run_always_old(self):
-        logger.info(
-            f"Anchored mode: {self.times_per_hour} screenshots/hour "
-            f"(every {int(3600 / self.times_per_hour)} seconds)"
-        )
-
-        next_run = self._next_anchored_time(datetime.now())
-        logger.info(f"First anchored screenshot at {next_run.strftime('%H:%M:%S')}")
-
-        while True:
-            screenshot_path = None
-            event_id = None
-            try:
-                now = datetime.now()
-                # if next_run <= now:
-                #     logger.warning(f"System wake up or lag detected. Re-aligning target time from {next_run.strftime('%H:%M:%S')}...")
-                #     next_run = self._next_anchored_time(now)
-    
-                sleep_seconds = (next_run - now).total_seconds()
-
-                while sleep_seconds > 0:
-                    self._take_screenshot_30_seconds()
-                    sleep_chunk = min(INTERVAL, sleep_seconds)
-                    time_sleep(sleep_chunk)
-                    sleep_seconds -= sleep_chunk
-
-                    # if datetime.now() >= next_run:
-                    #     break
-
-                logger.info("Taking anchored screenshot")
-                screenshot_path, event_id = self.get_image_path_and_event_id()
-                # logger.debug(f"screenshot_path DEBUG => {screenshot_path}")
-
-                # Safely skip execution if empty paths are returned due to locked screens
-                if not screenshot_path:
-                    logger.info("Skipping this cycle because no new screenshots are available.")
-                    next_run += timedelta(seconds=3600 / self.times_per_hour)
-                    continue
-
-                # Parsing issues (ValueError/IndexError) might happen here if filename structures drift
-                try:
-                    capture_time = get_image_name_to_utc_dt(screenshot_path)
-                    payload = {
-                        "file_location": screenshot_path,
-                        "is_idle_screenshot": self.is_idle_screenshot,
-                        "created_at": capture_time.isoformat(),
-                        "event_id": event_id,
-                        "is_ocr_text_enabled": self.is_ocr_text_enabled,
-                    }
-
-                    response = requests.post(self.server_url, json=payload)
-                    response.raise_for_status()
-                except Exception as parse_or_api_error:
-                    logger.error(f"Failed to process or upload this cycle: {parse_or_api_error}")
-
-                # Normal operation progression path
-                next_run += timedelta(seconds=3600 / self.times_per_hour)
-                logger.info(f"Second anchored screenshot at {next_run.strftime('%H:%M:%S')}")
-
-                if next_run <= datetime.now():
-                    next_run = self._next_anchored_time(datetime.now())
-
-            except requests.exceptions.RequestException as req_e:
-                logger.error(f"API error: {req_e}")
-                time_sleep(10)
-                # Re-align next_run forward to avoid looping infinitely on server down-time
-                next_run = self._next_anchored_time(datetime.now())
-
-            except Exception as e:
-                logger.error(f"Anchored scheduler error: {e}")
-                time_sleep(10)
-                # CRITICAL FIX: Forces next_run into the future on any unexpected crash
-                # This completely breaks the 10-second rapid error loop behavior.
-                next_run = self._next_anchored_time(datetime.now())
-
-            # finally:
-            #     # Final safety check to realign targets during runtime slippage or system sleep events
-            #     if next_run <= datetime.now():
-            #         next_run = self._next_anchored_time(datetime.now())
-    
     def run_always(self):
         logger.info(
             f"Anchored mode: {self.times_per_hour} screenshots/hour "
@@ -624,35 +458,3 @@ class ScreenShot:
                 # CRITICAL FIX: Forces next_run into the future on any unexpected crash
                 # This completely breaks the 10-second rapid error loop behavior.
                 next_run = self._next_anchored_time(datetime.now())
-
-    def cleanup_old_screenshots(self):
-            screenshot_folder = SCREENSHOT_FOLDER_USER.format(user_id=self.user_id)
-
-            if not os.path.isdir(screenshot_folder):
-                return
-
-            now = datetime.now(timezone.utc)
-
-            today_start = datetime.combine(
-                now.date(),
-                self.start_time,
-                tzinfo=timezone.utc
-            )
-
-            elapsed = (now - today_start).total_seconds()
-            slots_passed = int(elapsed // self.interval)
-
-            slot_start = today_start + timedelta(seconds=slots_passed * self.interval)
-            logger.info(f"slot_start {slot_start}")
-
-            files = [
-                f for f in glob(os.path.join(screenshot_folder, "*.png"))
-                if not f.endswith("_active.png")
-]
-
-            for f in files:
-                shot_time = get_image_name_to_utc_dt(f)
-
-                if shot_time < slot_start:
-                    os.remove(f)
-                    # logger.info(f"delete old screenshot {f}") 
