@@ -41,15 +41,7 @@ exe = EXE(
   contents_directory=".",
   debug=False,
   strip=False,
-  upx=False,
   console=True,
-  upx_exclude=[
-    '_uuid.pyd',
-    'vcruntime140.dll',
-    'ucrtbase.dll',
-    'python3.dll',
-    'python311.dll',
-  ],
 )
           
 coll = COLLECT(
@@ -58,6 +50,5 @@ coll = COLLECT(
   a.zipfiles,
   a.datas,
   strip=False,
-  upx=False,
   name='sd-pixel-engine'
 )
