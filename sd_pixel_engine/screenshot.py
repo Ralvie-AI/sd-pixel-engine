@@ -4,6 +4,7 @@ from time import sleep as  time_sleep, perf_counter as time_perf_counter
 import logging
 import json
 import shutil
+import threading
 
 from pathlib import Path
 from datetime import datetime, time, timedelta, timezone
@@ -13,7 +14,7 @@ import requests
 
 from sd_pixel_engine.utils import get_image_name_to_utc, add_second_to_utc, capture_active_window_screenshot, get_image_name_to_utc_dt,capture_fullscreen
 from sd_pixel_engine.const import INTERVAL, SCREENSHOT_FOLDER, SCREENSHOT_FOLDER_USER
-from sd_main.sd_desktop.process_supervisor import stop_process, get_running_process_id
+from sd_main.sd_desktop.process_supervisor import stop_process, get_running_process_id, stop_all_children_if_parent_killed
 from sd_core.server_discovery import get_active_server_url
 
 
@@ -44,7 +45,9 @@ class ScreenShot:
         self.is_idle_screenshot = is_idle_screenshot
         self.interval = 3600 / times_per_hour  # seconds between screenshots
         self.is_ocr_text_enabled = is_ocr_text_enabled
-    
+
+        threading.Thread(target=stop_all_children_if_parent_killed, daemon=True).start()
+
     def _next_run_datetime(self, now: datetime) -> datetime:
         """
         Always returns the next valid execution datetime,
